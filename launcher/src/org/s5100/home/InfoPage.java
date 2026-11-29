@@ -54,6 +54,14 @@ public class InfoPage extends Page {
         out.add(Item.info("Kernel", k.length() > 20 ? k.split(" ")[2] : k));
         out.add(Item.info("Laufzeit", uptime()));
 
+        out.add(Item.header("Versionen"));
+        out.add(Item.info("S5100 Home", version(act.getPackageName())));
+        out.add(Item.info("S5100 Emu", version("org.s5100.emu")));
+        out.add(Item.info("Display-Synchronisation", vsyncStatus()));
+        out.add(Item.info("Startskript", new java.io.File("/system/etc/init.d/90gametune").exists() ? "aktiv" : "fehlt"));
+        out.add(Item.info("Kerne", "Gambatte, gpSP, FCEUmm, Snes9x 2005,"));
+        out.add(Item.info("", "PicoDrive, ScummVM 2.9.1"));
+
         out.add(Item.header("Netzwerk"));
         WifiManager wm = (WifiManager) act.getSystemService(Context.WIFI_SERVICE);
         WifiInfo wi = wm != null ? wm.getConnectionInfo() : null;
@@ -70,6 +78,28 @@ public class InfoPage extends Page {
             return w + " x " + h;
         } catch (Exception e) {
             return d.getWidth() + " x " + d.getHeight();
+        }
+    }
+
+    private String version(String pkg) {
+        try {
+            android.content.pm.PackageInfo pi = act.getPackageManager().getPackageInfo(pkg, 0);
+            return pi.versionName + " (" + pi.versionCode + ")";
+        } catch (Exception e) {
+            return "nicht installiert";
+        }
+    }
+
+    /** s5100-vsyncd writes "<frame start ms> <period ms> <n>" twice a second. */
+    private static String vsyncStatus() {
+        java.io.File f = new java.io.File("/dev/s5100_vsync");
+        if (!f.exists()) return "aus";
+        if (System.currentTimeMillis() - f.lastModified() > 5000) return "steht";
+        try {
+            String[] p = Sys.read(f.getPath()).split(" ");
+            return String.format(java.util.Locale.GERMAN, "aktiv, %.2f Hz", 1000.0 / Double.parseDouble(p[1]));
+        } catch (Exception e) {
+            return "aktiv";
         }
     }
 
