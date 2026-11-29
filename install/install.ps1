@@ -69,7 +69,7 @@ if ($S5100 -and $Root -ne "none") {
     $m = Read-Host "Auswahl [1]"; if ($m -eq "" -or $m -eq "1") { $Mode = "2" } else { $Mode = "3" }
 }
 if ($Mode -eq "3") { exit 0 }
-foreach ($f in "S5100Home.apk", "S5100Emu.apk") { if (-not (Test-Path (Join-Path $Files $f))) { Die "Datei fehlt: files\$f" } }
+foreach ($f in "S5100Home.apk", "S5100Emu.apk", "s5100-vsyncd") { if (-not (Test-Path (Join-Path $Files $f))) { Die "Datei fehlt: files\$f" } }
 
 # ---------------------------------------------------------------- backup
 if ($Mode -eq "1") {
@@ -138,7 +138,9 @@ if ((Sh "grep -q init.d /init.rc && echo yes") -match "yes") {
     A push (Join-Path $Files "90gametune") /mnt/sdcard/90gametune | Out-Null
     R "cp /mnt/sdcard/90gametune /system/etc/init.d/90gametune && chmod 755 /system/etc/init.d/90gametune && rm /mnt/sdcard/90gametune" | Out-Null
     R "[ -f /system/etc/init.d/04optigovernor ] && chmod 644 /system/etc/init.d/04optigovernor" | Out-Null
-    Say "Startskript installiert"
+    A push (Join-Path $Files "s5100-vsyncd") /mnt/sdcard/s5100-vsyncd | Out-Null
+    R "cp /mnt/sdcard/s5100-vsyncd /system/xbin/s5100-vsyncd && chmod 755 /system/xbin/s5100-vsyncd && rm /mnt/sdcard/s5100-vsyncd" | Out-Null
+    Say "Startskript und Display-Synchronisation installiert"
 } else { Warn "Keine init.d-Unterstützung - übersprungen." }
 
 # ---------------------------------------------------------------- boot images

@@ -53,12 +53,11 @@ if [ -e $R ]; then
     done ) > /dev/null 2>&1 &
 fi
 
-# LCD refresh: the panel runs at ~62 Hz (928 x 525 at ~30.7 MHz). 544 lines instead of 525
-# (register ENCT_VIDEO_MAX_LNCNT 0x1c7b = lines - 1) give ~59.8 Hz, close to the consoles'
-# 59.7-60.1 fps, so the emulator can show every frame exactly once. Reset by every reboot.
-# Only on the S5100 panel (525 lines): other devices with this chip have other panels.
-if [ "$(busybox devmem 0xc11071ec)" = "0x0000020C" ]; then
-  busybox devmem 0xc11071ec 32 543
+# Display timing: s5100-vsyncd keeps the panel at 541 lines (~59.76 Hz, the kernel sets 525
+# lines = 61.58 Hz after every screen-on) and publishes the real refresh phase for the
+# emulator in /dev/s5100_vsync (Android itself never waits for the panel's vsync here).
+if [ -x /system/xbin/s5100-vsyncd ]; then
+  busybox setsid /system/xbin/s5100-vsyncd </dev/null >/dev/null 2>&1 &
 fi
 
 echo "90gametune applied $(date)" > /data/gametune.log

@@ -23,7 +23,7 @@ if ($Root -ne "none") {
         if ($p -match "^\s*#" -or $p.Trim() -eq "") { continue }
         R "pm enable $p" | Out-Null
     }
-    R "rm -f /system/etc/init.d/90gametune /system/media/bootanimation.zip /system/app/S5100Home.apk" | Out-Null
+    R "rm -f /system/etc/init.d/90gametune /system/media/bootanimation.zip /system/app/S5100Home.apk /system/xbin/s5100-vsyncd" | Out-Null
     R "[ -f /system/etc/init.d/04optigovernor ] && chmod 755 /system/etc/init.d/04optigovernor" | Out-Null
 }
 A uninstall org.s5100.home | Out-Null

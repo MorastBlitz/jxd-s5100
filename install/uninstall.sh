@@ -33,7 +33,7 @@ if [ $ROOT != none ]; then
     rsh "pm enable $p" >/dev/null 2>&1
   done
   say "Tuning, Boot-Animation und Launcher entfernen"
-  rsh "rm -f /system/etc/init.d/90gametune /system/media/bootanimation.zip"
+  rsh "rm -f /system/etc/init.d/90gametune /system/media/bootanimation.zip /system/xbin/s5100-vsyncd"
   rsh "[ -f /system/etc/init.d/04optigovernor ] && chmod 755 /system/etc/init.d/04optigovernor"
   rsh "rm -f /system/app/S5100Home.apk"
 fi

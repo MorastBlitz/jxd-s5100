@@ -20,7 +20,7 @@ alles Unnötige entfernt ist.
 | **Im Spiel** | Pausenmenü (Speichern/Laden auf 9 Plätzen, Weiterspielen beim nächsten Start, Optionen der Kerne, Farbpaletten, Bildgröße), passende Rahmen und LCD-Raster |
 | **Dateimanager** | Kopieren, Verschieben, Löschen, Umbenennen, Suchen – mit den Tasten |
 | **Upload** | Kleiner Webserver mit PIN: ROMs vom PC im Browser hochladen |
-| **System** | Google-Dienste, Systemleiste und Ballast abgeschaltet (ca. 200 MB statt 6 MB freier Speicher), CPU/Speicher-Tuning, Display auf 59,8 Hz für ruckelfreie Spiele, Akkuwarnung, kein ungewolltes Hochfahren am Ladegerät, eigenes Startlogo |
+| **System** | Google-Dienste, Systemleiste und Ballast abgeschaltet (ca. 200 MB statt 6 MB freier Speicher), CPU/Speicher-Tuning, Display-Synchronisation (eigener Dienst liest den Bildwechsel aus dem Display-Controller, jedes Spielbild erscheint genau einmal), Akkuwarnung, kein ungewolltes Hochfahren am Ladegerät, eigenes Startlogo |
 
 <p>
 <img src="docs/img/einstellungen.png" width="49%"> <img src="docs/img/systeminfo.png" width="49%">
@@ -94,7 +94,8 @@ Details: [docs/KOMPATIBILITAET.md](docs/KOMPATIBILITAET.md)
 | `launcher/` | S5100 Home (Java, ohne Gradle gebaut) |
 | `emu/` | S5100 Emu: libretro-Frontend (C + Java), Build der Kerne, ScummVM-Patch, Rahmen |
 | `boot/` | Startlogo, Boot-Animation, Werkzeug für den Kernel-Startbildschirm |
-| `tuning/` | Startskript `90gametune` (CPU, Speicher, Display, Sensoren) |
+| `tuning/` | Startskript `90gametune` (CPU, Speicher, Sensoren) |
+| `vsyncd/` | Dienst für die Display-Synchronisation (`s5100-vsyncd`) |
 | `install/` | Installer und Deinstallation für Windows, macOS, Linux |
 | `tools/` | `make_release.sh` baut das Installationspaket |
 
@@ -111,8 +112,8 @@ Spiele, BIOS-Dateien und Firmware sind nicht enthalten.
 A complete makeover for the **JXD S5100** retro handheld (Amlogic AML8726-M, Android 4.0):
 a custom gamepad-driven launcher, a lean libretro frontend with cores compiled for Cortex-A9/NEON
 (GB, GBC, GBA, NES, SNES, Mega Drive, Master System, Game Gear) plus ScummVM 2.9.1,
-a file manager, a PIN-protected web upload, debloating, tuning (display retimed to 59.8 Hz for
-judder-free emulation) and custom boot images. Download the package from the
+a file manager, a PIN-protected web upload, debloating, tuning, a small root daemon that reads the panel scan position so the emulator
+can present every frame exactly once (Android has no usable vsync on this device) and custom boot images. Download the package from the
 [releases](https://github.com/MorastBlitz/jxd-s5100/releases), enable USB debugging, connect the device
 and run `install.bat` / `install.command` / `install.sh`. A full NAND backup is made first;
 `uninstall` reverts everything. The UI is German. Tested on the S5100 only.

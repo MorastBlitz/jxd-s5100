@@ -20,6 +20,7 @@
 #include <time.h>
 #include <unistd.h>
 #include <sys/resource.h>
+#include <sched.h>
 #include <sys/syscall.h>
 #include <android/log.h>
 #include <GLES2/gl2.h>
@@ -85,6 +86,7 @@ static int16_t ring[RING_FRAMES * 2];
 static volatile unsigned ring_r, ring_w;   /* frame indices, monotonically increasing */
 static pthread_mutex_t ring_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t ring_cond = PTHREAD_COND_INITIALIZER;
+static int hw_rate_set;                    /* 1 = locked to the panel (see hw vsync below) */
 static double rs_base = 1.0, rs_step = 1.0, rs_pos = 0.0; /* linear resampler, in -> 44.1k */
 static int16_t rs_prev[2];
 
@@ -353,7 +355,8 @@ static size_t audio_batch(const int16_t *data, size_t frames) {
     double dev = ((double)ring_fill() - RING_TARGET) / RING_TARGET;
     if (dev > 1) dev = 1;
     if (dev < -1) dev = -1;
-    rs_step = rs_base * (1.0 + 0.005 * dev);
+    /* +-0.5 %; +-1 % when locked to the panel (missed refreshes make the game a bit slower) */
+    rs_step = rs_base * (1.0 + (hw_rate_set == 1 ? 0.01 : 0.005) * dev);
     for (size_t i = 0; i < frames; i++) {
         int16_t l = data[i * 2], r = data[i * 2 + 1];
         if (abs(l) > st_peak) st_peak = abs(l);
@@ -497,6 +500,39 @@ static int realtime_core;   /* core keeps its own wall-clock timing (ScummVM): o
 static double vs_interval;          /* display frame interval (median of samples, s) */
 static int vs_samples, vsync_lock;
 static float vs_buf[240];
+/* Real panel timing from s5100-vsyncd (JXD S5100): frame start phase + period in
+   CLOCK_MONOTONIC ms. With it each frame is posted 1 ms after a refresh starts, so
+   SurfaceFlinger has the whole frame to compose it before the next scan-out:
+   every emulated frame is displayed exactly once. */
+static double hw_phase, hw_period;
+static int hw_vsync, hw_reads, hw_rate_set;
+#define HW_POST_OFFSET_MS 1.0
+#define HW_LATE_TOLERANCE_MS 4.0    /* up to this late after the ideal post time: post at once */
+static unsigned st_late, st_waitsum;     /* diagnostics: frames that missed their refresh */
+
+static void hw_vsync_read(void) {
+    FILE *f = fopen("/dev/s5100_vsync", "r");
+    double ph = 0, per = 0; int k = 0;
+    if (f) {
+        if (fscanf(f, "%lf %lf %d", &ph, &per, &k) == 3 && per > 12 && per < 25) {
+            double age = now_s() * 1000.0 - ph;
+            if (age >= -100 && age < 5000) { hw_phase = ph; hw_period = per; hw_vsync = 1; }
+            else hw_vsync = 0;
+        }
+        fclose(f);
+    } else hw_vsync = 0;
+}
+
+/* busy-yield until 1 ms after the next refresh start (clock and sleeps are too coarse for usleep) */
+static void hw_vsync_wait(void) {
+    if (!hw_vsync) return;
+    double now = now_s() * 1000.0;
+    double k = ceil((now - hw_phase - HW_POST_OFFSET_MS - HW_LATE_TOLERANCE_MS) / hw_period);
+    double target = hw_phase + k * hw_period + HW_POST_OFFSET_MS;
+    if (target - now > hw_period - 3) st_late++;          /* just missed the previous slot */
+    st_waitsum += (unsigned)(target - now);
+    while (now_s() * 1000.0 < target) sched_yield();
+}
 static int stat_frames;
 
 static void emu_step(void) {
@@ -507,6 +543,32 @@ static void emu_step(void) {
     double dt = t - last_t;
     acc += dt;
     last_t = t;
+    if ((hw_reads++ % 30) == 0) hw_vsync_read();
+    if (hw_vsync && !realtime_core) {
+        if (!hw_rate_set) {        /* game runs at the panel rate: stretch audio by the same factor */
+            double fps = av.timing.fps > 1 ? av.timing.fps : 60.0, refresh = 1000.0 / hw_period;
+            if (fabs(refresh - fps) / fps < 0.03) {
+                rs_base = (av.timing.sample_rate > 0 ? av.timing.sample_rate / OUT_RATE : 1.0) * refresh / fps;
+                LOGI("hw vsync: panel %.3f Hz, core %.3f fps -> locked", refresh, fps);
+            } else LOGI("hw vsync: panel %.3f Hz, core %.3f fps -> too far apart, time accumulator", refresh, fps);
+            hw_rate_set = fabs(refresh - fps) / fps < 0.03 ? 1 : -1;
+        }
+        if (hw_rate_set == 1) {
+            int n = dt > 2.5 * hw_period / 1000.0 ? 2 : 1;
+            for (int i = 0; i < n && !paused; i++) {
+                skip_video = (i + 1 < n);
+                if (skip_video) st_skipped++;
+                in_run = 1;
+                double r0 = now_s();
+                core.run();
+                st_run_ms += (now_s() - r0) * 1000;
+                in_run = 0;
+                stat_frames++;
+            }
+            acc = 0;
+            goto stats;
+        }
+    }
     if (!realtime_core && vs_samples < 240 && dt > 0.008 && dt < 0.025) {   /* learn the refresh */
         vs_buf[vs_samples] = (float)dt;
         if (++vs_samples == 240) {
@@ -573,8 +635,9 @@ stats:
         fps_emu = stat_frames / (t - stat_t0);
         LOGI("stats: emu %.1f fps, skipped %u, draws %u (new %u), audio cb %u, min fill %u, step %.4f, peak %d",
              fps_emu, st_skipped, st_draws, st_newframes, st_callbacks, st_minfill, rs_step / rs_base, st_peak);
-        if (st_draws) LOGI("timing per draw: run %.1f ms, upload %.1f ms, whole frame %.1f ms",
-             st_run_ms / st_draws, st_up_ms / st_draws, st_frame_ms / st_draws);
+        if (st_draws) LOGI("timing per draw: run %.1f ms, upload %.1f ms, whole frame %.1f ms, late %u, wait avg %u ms",
+             st_run_ms / st_draws, st_up_ms / st_draws, st_frame_ms / st_draws, st_late, st_waitsum / st_draws);
+        st_late = st_waitsum = 0;
         st_run_ms = st_up_ms = st_frame_ms = 0;
         st_skipped = st_draws = st_callbacks = st_newframes = 0;
         st_minfill = RING_FRAMES;
@@ -745,6 +808,7 @@ static void gl_draw(void) {
     glActiveTexture(GL_TEXTURE0);
     glUniform1i(u_tex, 0);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    if (hw_rate_set == 1 && !paused) hw_vsync_wait();   /* GLSurfaceView swaps right after this */
 }
 
 /* ================================================================== save files */

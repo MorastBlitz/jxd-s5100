@@ -108,7 +108,7 @@ else
 fi
 [ "$MODE" = "3" ] && { say "Abgebrochen."; exit 0; }
 
-for f in S5100Home.apk S5100Emu.apk; do [ -f "$FILES/$f" ] || die "Datei fehlt: files/$f (bitte das komplette Release-Paket entpacken)"; done
+for f in S5100Home.apk S5100Emu.apk s5100-vsyncd; do [ -f "$FILES/$f" ] || die "Datei fehlt: files/$f (bitte das komplette Release-Paket entpacken)"; done
 
 # ------------------------------------------------------------------ backup
 if [ "$MODE" = "1" ]; then
@@ -200,7 +200,9 @@ if adb shell "grep -q init.d /init.rc && echo yes" | grep -q yes; then
   push "$DIR/files/90gametune" /mnt/sdcard/90gametune
   run "cp /mnt/sdcard/90gametune /system/etc/init.d/90gametune && chmod 755 /system/etc/init.d/90gametune && rm /mnt/sdcard/90gametune"
   run "[ -f /system/etc/init.d/04optigovernor ] && chmod 644 /system/etc/init.d/04optigovernor"
-  say "Startskript installiert"
+  push "$FILES/s5100-vsyncd" /mnt/sdcard/s5100-vsyncd
+  run "cp /mnt/sdcard/s5100-vsyncd /system/xbin/s5100-vsyncd && chmod 755 /system/xbin/s5100-vsyncd && rm /mnt/sdcard/s5100-vsyncd"
+  say "Startskript und Display-Synchronisation installiert"
 else
   warn "Diese Firmware führt keine init.d-Skripte aus - Tuning übersprungen."
 fi
