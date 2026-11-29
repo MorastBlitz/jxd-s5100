@@ -1,0 +1,3 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><mask id="m"><rect width="64" height="64" fill="#000"/><g fill="#fff"><path d="M18,18 H46 Q61,18 61,32 Q61,46 46,46 H18 Q3,46 3,32 Q3,18 18,18 Z"/></g><g fill="#000"><rect x="11.5" y="30.3" width="11.0" height="3.4"/><rect x="15.3" y="26.5" width="3.4" height="11.0"/><rect x="26" y="33" width="5" height="2.6" rx="1.3"/><rect x="33" y="33" width="5" height="2.6" rx="1.3"/><circle cx="47" cy="25" r="2.8"/><circle cx="47" cy="39" r="2.8"/><circle cx="41" cy="32" r="2.8"/><circle cx="53" cy="32" r="2.8"/></g></mask></defs>
+<rect width="64" height="64" fill="#33ff33" mask="url(#m)"/></svg>

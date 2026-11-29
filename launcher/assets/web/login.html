@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>S5100 Upload</title>
+<style>
+body{background:#000;color:#33ff33;font:16px/1.4 "DejaVu Sans Mono",Menlo,Consolas,monospace;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0}
+form{border:2px solid #33ff33;padding:28px 32px;min-width:280px}
+h1{font-size:20px;margin:0 0 18px}
+input{background:#000;color:#33ff33;border:2px solid #33ff33;font:inherit;font-size:24px;letter-spacing:6px;padding:6px 10px;width:10ch}
+button{background:#33ff33;color:#000;border:0;font:inherit;font-weight:bold;padding:8px 16px;margin-left:8px;cursor:pointer}
+p{margin:14px 0 0;font-size:13px}.err{color:#ff5555}
+</style></head><body>
+<form method="post" action="/login">
+<h1>S5100 // UPLOAD</h1>
+<label>PIN vom Gerät:<br><input name="pin" inputmode="numeric" autocomplete="off" autofocus maxlength="6"></label><button>OK</button>
+<p id="e" class="err"></p>
+<p>Die PIN steht im Launcher unter UPLOAD.</p>
+</form>
+<script>if(location.search.indexOf('falsch')>=0)document.getElementById('e').textContent='Falsche PIN.';</script>
+</body></html>

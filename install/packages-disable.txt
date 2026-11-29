@@ -1,0 +1,52 @@
+# Apps that the installer switches off with "pm disable" (undo: uninstall script / pm enable).
+# Lines starting with # are ignored. Missing packages are skipped.
+# Google services and apps (do not work on Android 4.0 anymore, use most of the RAM)
+com.google.android.gms
+com.google.android.gsf
+com.google.android.gsf.login
+com.google.android.gm
+com.google.android.youtube
+com.google.android.googlequicksearchbox
+com.google.android.feedback
+com.google.android.partnersetup
+com.google.android.syncadapters.calendar
+com.google.android.syncadapters.contacts
+com.google.android.inputmethod.latin.dictionarypack
+com.android.vending
+com.android.vending.updater
+# Standard apps without use on a handheld
+com.android.calendar
+com.android.providers.calendar
+com.android.music
+com.android.musicfx
+com.android.gallery3d
+com.android.quicksearchbox
+com.android.email
+com.android.exchange
+com.android.protips
+com.android.camera
+com.android.soundrecorder
+com.android.calculator2
+com.android.deskclock
+com.android.browser
+com.android.providers.applications
+# Live wallpapers, Flash, speech output
+com.android.magicsmoke
+com.android.musicvis
+com.android.noisefield
+com.android.phasebeam
+com.android.wallpaper
+com.android.wallpaper.holospiral
+com.adobe.flashplayer
+com.svox.pico
+# Firmware extras (Skelrom / JXD)
+com.softwin.devicetest
+com.softwin.sd2flash
+com.farcore.videoplayer
+com.amlogic.HdmiSwitch
+com.mhuang.overclocking
+eu.chainfire.cf3d
+# Replaced by S5100 Home: old launcher, system bar, phone service (no modem)
+com.nemustech.launcher
+com.android.systemui
+com.android.phone

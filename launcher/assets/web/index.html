@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>S5100 Upload</title>
+<style>
+:root{--g:#33ff33}
+*{box-sizing:border-box}
+body{background:#000;color:var(--g);font:15px/1.45 "DejaVu Sans Mono",Menlo,Consolas,monospace;margin:0;padding:18px}
+h1{font-size:20px;margin:0 0 4px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+button,label.btn{background:#000;color:var(--g);border:2px solid var(--g);font:inherit;font-weight:bold;padding:5px 12px;cursor:pointer}
+button:hover,label.btn:hover{background:var(--g);color:#000}
+input[type=file]{display:none}
+#path a{color:var(--g)}
+table{width:100%;border-collapse:collapse;margin-top:6px}
+td{padding:5px 8px;border-bottom:1px solid #145214}
+tr:hover td{background:#0b2a0b}
+td.s,td.t{text-align:right;white-space:nowrap;width:1%}
+td a{color:var(--g);text-decoration:none}
+td a:hover{text-decoration:underline}
+td.x{width:1%;white-space:nowrap}
+td.x button{padding:1px 8px;font-size:13px}
+#drop{border:2px dashed var(--g);padding:14px;text-align:center;margin:10px 0;opacity:.8}
+#drop.on{background:#0b2a0b;opacity:1}
+#prog{height:20px;border:2px solid var(--g);margin:8px 0;display:none;position:relative}
+#prog div{height:100%;background:var(--g);width:0}
+#prog span{position:absolute;left:8px;top:0;font-size:13px;mix-blend-mode:difference;color:var(--g)}
+#msg{min-height:1.4em}
+.hint{font-size:12px;opacity:.8}
+</style></head><body>
+<h1>S5100 // ROMS</h1>
+<div id="path"></div>
+<div class="bar">
+  <label class="btn">DATEIEN HOCHLADEN<input id="files" type="file" multiple></label>
+  <label class="btn">ORDNER HOCHLADEN<input id="dir" type="file" webkitdirectory multiple></label>
+  <button id="mk">NEUER ORDNER</button>
+  <button id="up">&uarr; NACH OBEN</button>
+  <span id="free" class="hint"></span>
+</div>
+<div id="drop">Dateien hierher ziehen</div>
+<div id="prog"><div></div><span></span></div>
+<div id="msg"></div>
+<table id="list"></table>
+<p class="hint">Ordner für die Konsolen: Nintendo - Game Boy, Nintendo - Game Boy Color, Nintendo - Game Boy Advance, Nintendo - NES, Nintendo - SNES, Sega - Mega Drive, Sega - Master System, Sega - Game Gear. Spielstände liegen in saves, BIOS-Dateien in bios.</p>
+<script>
+var cur='';
+function $(i){return document.getElementById(i)}
+function esc(s){return s.replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function size(b){if(b<1024)return b+' B';if(b<1048576)return(b/1024).toFixed(0)+' KB';if(b<1073741824)return(b/1048576).toFixed(1)+' MB';return(b/1073741824).toFixed(2)+' GB'}
+function q(o){var a=[];for(var k in o)a.push(encodeURIComponent(k)+'='+encodeURIComponent(o[k]));return a.join('&')}
+function join(a,b){return a?a+'/'+b:b}
+function msg(t){$('msg').textContent=t}
+function req(m,u,cb,body,prog){var x=new XMLHttpRequest();x.open(m,u);x.onload=function(){if(x.status==403){location.reload();return}cb(x)};x.onerror=function(){msg('Verbindung verloren')};if(prog&&x.upload)x.upload.onprogress=prog;x.send(body||null);return x}
+function load(p){cur=p;req('GET','/api/list?'+q({path:p}),function(x){
+  if(x.status!=200){msg(x.responseText);return}
+  var items=JSON.parse(x.responseText),h='';
+  var parts=p?p.split('/'):[],crumb='<a href="#" data-p="">ROMS</a>',acc='';
+  parts.forEach(function(s){acc=join(acc,s);crumb+=' / <a href="#" data-p="'+esc(acc)+'">'+esc(s)+'</a>'});
+  $('path').innerHTML=crumb;
+  items.forEach(function(it){var full=join(p,it.n);
+    h+='<tr><td>'+(it.d?'<a href="#" data-p="'+esc(full)+'">&#9638; '+esc(it.n)+'/</a>':'<a href="/dl?'+q({path:full})+'">'+esc(it.n)+'</a>')+'</td>'+
+       '<td class="s">'+(it.d?'':size(it.s))+'</td><td class="t">'+new Date(it.t).toLocaleDateString('de-DE')+'</td>'+
+       '<td class="x"><button data-del="'+esc(full)+'">LÖSCHEN</button></td></tr>'});
+  $('list').innerHTML=h||'<tr><td>(leer)</td></tr>';
+  $('up').disabled=!p;
+});req('GET','/api/info',function(x){if(x.status==200)$('free').textContent='frei: '+size(JSON.parse(x.responseText).free)})}
+document.addEventListener('click',function(e){var t=e.target;
+  if(t.dataset&&t.dataset.p!==undefined){e.preventDefault();load(t.dataset.p)}
+  if(t.dataset&&t.dataset.del){if(confirm('Wirklich löschen: '+t.dataset.del+' ?'))req('POST','/api/delete?'+q({path:t.dataset.del}),function(x){msg(x.status==200?'Gelöscht.':x.responseText);load(cur)})}});
+$('up').onclick=function(){var i=cur.lastIndexOf('/');load(i<0?'':cur.substring(0,i))};
+$('mk').onclick=function(){var n=prompt('Name des neuen Ordners:');if(n)req('POST','/api/mkdir?'+q({path:cur,name:n}),function(x){msg(x.status==200?'Ordner angelegt.':x.responseText);load(cur)})};
+function upload(files){var list=[].slice.call(files),i=0,total=0,done=0;list.forEach(function(f){total+=f.size});if(!list.length)return;
+  $('prog').style.display='block';
+  function next(){if(i>=list.length){$('prog').style.display='none';msg(list.length+' Datei(en) hochgeladen.');load(cur);return}
+    var f=list[i++],name=f.webkitRelativePath||f.name;
+    $('prog').querySelector('span').textContent=i+'/'+list.length+'  '+name;
+    req('PUT','/api/upload?'+q({path:cur,name:name}),function(x){if(x.status!=200){msg('Fehler bei '+name+': '+x.responseText);$('prog').style.display='none';return}done+=f.size;next()},f,
+      function(e){$('prog').firstChild.style.width=(100*(done+e.loaded)/Math.max(1,total))+'%'})}
+  next()}
+$('files').onchange=function(){upload(this.files);this.value=''};
+$('dir').onchange=function(){upload(this.files);this.value=''};
+var d=$('drop');
+['dragenter','dragover'].forEach(function(ev){document.addEventListener(ev,function(e){e.preventDefault();d.className='on'})});
+['dragleave','drop'].forEach(function(ev){document.addEventListener(ev,function(e){e.preventDefault();d.className=''})});
+document.addEventListener('drop',function(e){upload(e.dataTransfer.files)});
+load('');
+</script></body></html>

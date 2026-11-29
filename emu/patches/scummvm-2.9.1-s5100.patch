@@ -1,0 +1,73 @@
+diff --git a/backends/platform/libretro/include/libretro-graphics-surface.h b/backends/platform/libretro/include/libretro-graphics-surface.h
+index d82c3a3b..67f94efd 100644
+--- a/backends/platform/libretro/include/libretro-graphics-surface.h
++++ b/backends/platform/libretro/include/libretro-graphics-surface.h
+@@ -36,6 +36,8 @@ private:
+ 	bool _cursorDontScale;
+ 	bool _cursorPaletteEnabled;
+ 	bool _screenUpdatePending;
++	int _lastDrawnCursorX = -1, _lastDrawnCursorY = -1;   /* S5100 patch: skip unchanged frames */
++	bool _lastDrawnCursorVisible = false;
+ 	int _cursorHotspotX;
+ 	int _cursorHotspotY;
+ 	int _cursorKeyColor;
+diff --git a/backends/platform/libretro/src/libretro-graphics-surface.cpp b/backends/platform/libretro/src/libretro-graphics-surface.cpp
+index f7f1eabc..af46e556 100644
+--- a/backends/platform/libretro/src/libretro-graphics-surface.cpp
++++ b/backends/platform/libretro/src/libretro-graphics-surface.cpp
+@@ -125,9 +125,37 @@ void LibretroGraphics::updateScreen() {
+ }
+ 
+ void LibretroGraphics::realUpdateScreen(void) {
++	/* S5100 patch: this runs on every thread switch; recompose only if the screen
++	   changed (updateScreen) or the cursor moved, the full blit is expensive on one core */
++	if (!_screenUpdatePending && _cursorX == _lastDrawnCursorX && _cursorY == _lastDrawnCursorY
++	    && _cursorVisible == _lastDrawnCursorVisible && _screen.w)
++		return;
++	_lastDrawnCursorX = _cursorX;
++	_lastDrawnCursorY = _cursorY;
++	_lastDrawnCursorVisible = _cursorVisible;
+ 	const Graphics::Surface &srcSurface = _overlayVisible ? _overlay : _gameScreen;
+ 
+-	if (srcSurface.w && srcSurface.h)
++	/* S5100 patch: fast paths. The generic blitFrom (scaling + palette per pixel) took
++	   ~36 ms for a 640x480 frame on the Cortex-A9; plain row copies / a palette LUT take ~2 ms. */
++	bool sameSize = srcSurface.w == _screen.w && srcSurface.h == _screen.h;
++	if (srcSurface.w && srcSurface.h && sameSize && srcSurface.format == _screen.format) {
++		const int rowBytes = srcSurface.w * srcSurface.format.bytesPerPixel;
++		for (int y = 0; y < srcSurface.h; y++)
++			memcpy(_screen.getBasePtr(0, y), srcSurface.getBasePtr(0, y), rowBytes);
++	} else if (srcSurface.w && srcSurface.h && sameSize && srcSurface.format.bytesPerPixel == 1
++	           && _screen.format.bytesPerPixel == 2) {
++		uint16 lut[256];
++		const byte *pal = _gamePalette.data();
++		const uint n = _gamePalette.size();
++		for (uint i = 0; i < 256; i++)
++			lut[i] = i < n ? (uint16)_screen.format.RGBToColor(pal[i * 3], pal[i * 3 + 1], pal[i * 3 + 2]) : 0;
++		for (int y = 0; y < srcSurface.h; y++) {
++			const byte *src = (const byte *)srcSurface.getBasePtr(0, y);
++			uint16 *dst = (uint16 *)_screen.getBasePtr(0, y);
++			for (int x = 0; x < srcSurface.w; x++)
++				dst[x] = lut[src[x]];
++		}
++	} else if (srcSurface.w && srcSurface.h)
+ 		_screen.blitFrom(srcSurface, Common::Rect(srcSurface.w, srcSurface.h), Common::Rect(_screen.w, _screen.h), &_gamePalette);
+ 
+ 	if (_cursorVisible && _cursor.w && _cursor.h) {
+diff --git a/backends/platform/libretro/src/libretro-os-events.cpp b/backends/platform/libretro/src/libretro-os-events.cpp
+index 11cc9de9..86427c4a 100644
+--- a/backends/platform/libretro/src/libretro-os-events.cpp
++++ b/backends/platform/libretro/src/libretro-os-events.cpp
+@@ -50,8 +50,10 @@ void OSystem_libretro::delayMillis(uint msecs) {
+ 	uint32 elapsed_time = 0;
+ 
+ 	while (elapsed_time < msecs) {
+-		if (!((LibretroTimerManager *)_timerManager)->checkThread(THREAD_SWITCH_DELAY))
+-			usleep(1000);
++		/* S5100 patch: the kernel has no high-resolution timers (10 ms ticks), so usleep(1000)
++		   sleeps 10-20 ms and a GUI frame took ~45 ms. Hand control back to the frontend
++		   instead; it calls retro_run once per display refresh, which paces the delay. */
++		((LibretroTimerManager *)_timerManager)->switchThread(THREAD_SWITCH_DELAY);
+ 		elapsed_time = getMillis() - start_time;
+ 	}
+ 

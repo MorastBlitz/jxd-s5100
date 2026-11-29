@@ -1,0 +1,64 @@
+#!/system/bin/sh
+# JXD S5100 game tuning (replaces 04optigovernor)
+# Installed to /system/etc/init.d/90gametune, run at boot by run-parts.
+
+CPU=/sys/devices/system/cpu/cpu0/cpufreq
+
+# CPU: ondemand, jump to 1 GHz as soon as load > 60 %
+echo ondemand > $CPU/scaling_governor
+echo 350000   > $CPU/scaling_min_freq
+echo 1000000  > $CPU/scaling_max_freq
+OD=/sys/devices/system/cpu/cpufreq/ondemand
+echo 60     > $OD/up_threshold
+echo 200000 > $OD/sampling_rate
+echo 0      > $OD/powersave_bias
+
+# I/O: deadline + bigger read-ahead on SD card (ROMs) and internal flash partition
+for b in cardblksd avnftl8; do
+  [ -e /sys/block/$b/queue/scheduler ] || continue
+  echo deadline > /sys/block/$b/queue/scheduler
+  echo 512      > /sys/block/$b/queue/read_ahead_kb
+done
+
+# VM: write back less often in bursts, keep a bit more free RAM for the game
+echo 10   > /proc/sys/vm/dirty_background_ratio
+echo 30   > /proc/sys/vm/dirty_ratio
+echo 3000 > /proc/sys/vm/dirty_expire_centisecs
+echo 50   > /proc/sys/vm/vfs_cache_pressure
+echo 4096 > /proc/sys/vm/min_free_kbytes
+
+# Low memory killer (pages of 4 KB): 8/12/24/40/48/64 MB
+# kill background apps earlier so the foreground emulator keeps its RAM
+echo "2048,3072,6144,10240,12288,16384" > /sys/module/lowmemorykiller/parameters/minfree
+
+# Let the S5100 Home launcher switch CPU profiles without su
+for f in scaling_governor scaling_min_freq scaling_max_freq; do chmod 666 $CPU/$f; done
+chmod 666 $OD/up_threshold
+
+
+# Power-on source for the launcher: AXP209 REG00 bit 0 = switched on by ACIN/VBUS (charger)
+R=/sys/devices/i2c-2/2-0034/axp20_reg
+if [ -e $R ]; then
+  echo 00 > $R; cat $R > /dev/s5100_bootsrc; chmod 644 /dev/s5100_bootsrc
+fi
+
+# PMIC (AXP209) die temperature for the launcher: register access needs root, so a small
+# loop publishes the two raw registers every 10 s to tmpfs (/dev, no flash wear)
+R=/sys/devices/i2c-2/2-0034/axp20_reg
+if [ -e $R ]; then
+  ( while true; do
+      echo 5e > $R; H=$(cat $R); echo 5f > $R; L=$(cat $R)
+      echo "$H $L" > /dev/s5100_pmic.tmp && chmod 644 /dev/s5100_pmic.tmp && mv /dev/s5100_pmic.tmp /dev/s5100_pmic
+      sleep 10
+    done ) > /dev/null 2>&1 &
+fi
+
+# LCD refresh: the panel runs at ~62 Hz (928 x 525 at ~30.7 MHz). 544 lines instead of 525
+# (register ENCT_VIDEO_MAX_LNCNT 0x1c7b = lines - 1) give ~59.8 Hz, close to the consoles'
+# 59.7-60.1 fps, so the emulator can show every frame exactly once. Reset by every reboot.
+# Only on the S5100 panel (525 lines): other devices with this chip have other panels.
+if [ "$(busybox devmem 0xc11071ec)" = "0x0000020C" ]; then
+  busybox devmem 0xc11071ec 32 543
+fi
+
+echo "90gametune applied $(date)" > /data/gametune.log

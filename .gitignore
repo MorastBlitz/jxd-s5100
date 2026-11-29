@@ -1,0 +1,18 @@
+# device dumps: contain the original firmware and personal data (WLAN passwords!)
+backup/
+backup-*/
+*.HEIC
+
+# build output
+build/
+dist/
+boot/out/
+emu/cores/*.so
+emu/libs/
+emu/obj/
+__pycache__/
+*.pyc
+.DS_Store
+
+# signing key stays local (release APKs are signed with it)
+*.keystore

@@ -1,0 +1,10 @@
+# System APKs that are moved from /system/app to /system/app-disabled after disabling.
+# Needed for "persistent" apps, which Android keeps loading even when disabled,
+# and frees their RAM. The uninstall script moves them back.
+SystemUI.apk
+Phone.apk
+HdmiSwitch.apk
+DeskClock.apk
+Browser.apk
+Calculator.apk
+VideoPlayer.apk
