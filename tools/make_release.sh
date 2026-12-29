@@ -2,7 +2,7 @@
 # Builds everything and assembles the installer package dist/jxd-s5100-<version>.zip
 #   tools/make_release.sh            (cores must exist in emu/cores, see emu/build_cores.sh)
 # Needs: JDK 17, Android SDK (platform 15, build-tools 34), NDK r18b, Python 3 + Pillow,
-# the ScummVM 2.9.1 source (themes + engine data) in $SCUMMVM_SRC. See docs/BAUEN.md.
+# the ScummVM 2.9.1 source (themes + engine data) in $SCUMMVM_SRC. See docs/building.md.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SCUMMVM_SRC="${SCUMMVM_SRC:-$HOME/.cache/s5100/cores/scummvm}"
@@ -29,7 +29,7 @@ for f in "$SCUMMVM_SRC"/dists/engine-data/*.dat "$SCUMMVM_SRC"/dists/engine-data
   cp "$f" "$OUT/files/scummvm/extra/"
 done
 printf '[scummvm]\nbrowser_lastpath=/mnt/sdcard/ROMS/ScummVM\nthemepath=/mnt/sdcard/ROMS/bios/scummvm/theme\nextrapath=/mnt/sdcard/ROMS/bios/scummvm/extra\nsavepath=/mnt/sdcard/ROMS/saves/scummvm\ngui_theme=scummremastered\n' > "$OUT/files/scummvm.ini"
-cp "$ROOT/LICENSE" "$ROOT/THIRD_PARTY.md" "$OUT/"
+cp "$ROOT/LICENSE" "$ROOT/THIRD_PARTY.md" "$ROOT/THIRD_PARTY.de.md" "$OUT/"
 cat > "$OUT/LIESMICH.txt" <<TXT
 JXD S5100 - Installationspaket $VER
 ==================================

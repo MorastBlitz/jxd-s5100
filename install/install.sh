@@ -90,7 +90,7 @@ if [ $S5100 = 1 ]; then
   say "Erkannt: JXD S5100 (Amlogic AML8726-M) - alle Funktionen möglich"
 else
   warn "Das ist offenbar kein JXD S5100. Möglich ist nur die einfache Installation"
-  warn "(Launcher + Emulator als normale Apps). Siehe docs/KOMPATIBILITAET.md"
+  warn "(Launcher + Emulator als normale Apps). Siehe docs/compatibility.de.md"
 fi
 [ "$ABI" = "armeabi-v7a" ] || warn "Prozessor-ABI '$ABI': der Emulator braucht armeabi-v7a."
 [ $NEON = 1 ] || warn "Der Prozessor meldet kein NEON - die Emulator-Kerne laufen dann nicht."

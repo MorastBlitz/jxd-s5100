@@ -1,8 +1,10 @@
 # Selbst bauen
 
+[English](building.md) · Deutsch · [Zurück zur README](../README.de.md)
+
 Alles wird ohne Gradle gebaut (javac → d8 → aapt2 → apksigner), die nativen Teile mit dem
-Android-NDK r18b. Entwickelt auf macOS (Apple Silicon); unter Linux sollten die Skripte mit
-angepassten Pfaden ebenso laufen.
+Android-NDK r18b. Entwickelt auf macOS (Apple Silicon); unter Linux brauchen die Skripte
+angepasste Pfade und kein `arch -x86_64`; getestet ist das nicht.
 
 ## Werkzeuge
 
@@ -36,31 +38,34 @@ bevorzugt Android nach dem Neustart die Kopie in `/system`.
 
 ## Emulator-Kerne
 
-Quellen nach `~/.cache/s5100/cores` klonen (Stände siehe [THIRD_PARTY.md](../THIRD_PARTY.md)):
+Quellen nach `~/.cache/s5100/cores` klonen und die Stände des Releases auschecken (siehe
+[THIRD_PARTY.de.md](../THIRD_PARTY.de.md)). `<repo>` durch den Pfad zu diesem Repository ersetzen:
 
 ```bash
 mkdir -p ~/.cache/s5100/cores && cd ~/.cache/s5100/cores
-git clone --depth 1 https://github.com/libretro/gambatte-libretro.git
-git clone --depth 1 https://github.com/libretro/gpsp.git
-git clone --depth 1 https://github.com/libretro/libretro-fceumm.git fceumm
-git clone --depth 1 https://github.com/libretro/snes9x2005.git
-git clone --depth 1 --recurse-submodules https://github.com/libretro/picodrive.git
+git clone https://github.com/libretro/gambatte-libretro.git && git -C gambatte-libretro checkout b14881d
+git clone https://github.com/libretro/gpsp.git && git -C gpsp checkout 5819380
+git clone https://github.com/libretro/libretro-fceumm.git fceumm && git -C fceumm checkout fb919fb
+git clone https://github.com/libretro/snes9x2005.git && git -C snes9x2005 checkout a79dfe9
+git clone https://github.com/libretro/picodrive.git && git -C picodrive checkout 1890c29
+git -C picodrive submodule update --init --recursive
 git clone --depth 1 --branch v2.9.1 https://github.com/scummvm/scummvm.git
-cd scummvm && git apply "<repo>/emu/patches/scummvm-2.9.1-s5100.patch"
+git -C scummvm apply "<repo>/emu/patches/scummvm-2.9.1-s5100.patch"
 ```
 
 Bei ScummVM holt der Build zwei libretro-Hilfsbibliotheken nach. Klappt das innerhalb von `ndk-build`
-nicht, einmal von Hand ausführen (im Ordner `backends/platform/libretro`):
+nicht, einmal von Hand ausführen (im Ordner `scummvm/backends/platform/libretro`):
 
 ```bash
 bash scripts/configure_submodules.sh https://github.com/libretro/libretro-deps abf5246b016569759e7d1b0ea91bb98c2e34d160 "$PWD/deps" 0 libretro-deps
 bash scripts/configure_submodules.sh https://github.com/libretro/libretro-common 70ed90c42ddea828f53dd1b984c6443ddb39dbd6 "$PWD/deps" 0 libretro-common
 ```
 
-Dann bauen (ScummVM dauert einige Minuten):
+Dann im Ordner dieses Repositorys bauen (ScummVM dauert einige Minuten). Die Kerne immer mit Namen angeben;
+ohne Namen baut das Skript nichts:
 
 ```bash
-emu/build_cores.sh       # -> emu/cores/<kern>.so
+emu/build_cores.sh gambatte gpsp fceumm snes9x2005 picodrive scummvm   # -> emu/cores/<kern>.so
 ```
 
 ## Emulator-Programm
@@ -69,8 +74,14 @@ emu/build_cores.sh       # -> emu/cores/<kern>.so
 emu/build.sh             # -> emu/build/S5100Emu.apk (enthält Frontend und alle Kerne)
 ```
 
-`ndk-build` verträgt keine Leerzeichen im Pfad; das Skript baut deshalb über einen Link
-`~/.cache/s5100/emu`.
+Das Skript braucht den Signierschlüssel, also vorher den Launcher bauen. `ndk-build` verträgt keine
+Leerzeichen im Pfad; das Skript baut deshalb über einen Link `~/.cache/s5100/emu`.
+
+## Display-Synchronisation
+
+```bash
+vsyncd/build.sh          # -> vsyncd/build/s5100-vsyncd
+```
 
 ## Startbilder, Rahmen, Icons
 
@@ -83,8 +94,12 @@ python3 launcher/icons-src/consoles/make_icons.py   # Konsolen-Symbole
 Den Kernel-Startbildschirm (bei Skelrom ein Willgoo-Bild) tauscht `boot/repack_kernel.py` im
 eigenen Kernel des Geräts aus. Das ist bewusst **nicht** Teil des Installers: Das Gerät hat keine
 Recovery, ein fehlerhafter Kernel lässt sich nur per serieller Konsole oder Amlogic-Flash-Werkzeug
-retten. Vorgehen: Boot-Partition sichern (`mtd4`), `repack_kernel.py <mtd4.img> boot/out/initlogo.rle out.uimg`,
-auf 4 MB mit Nullen auffüllen, mit `flash_image boot` schreiben, zurücklesen und vergleichen.
+retten. Vorgehen:
+
+1. Boot-Partition sichern (`mtd4`).
+2. `python3 boot/repack_kernel.py <mtd4.img> boot/out/initlogo.rle out.uimg` ausführen.
+3. Das Ergebnis mit Nullen auf 4 MB auffüllen.
+4. Mit `flash_image boot` schreiben, zurücklesen und vergleichen.
 
 ## Installationspaket
 
@@ -92,5 +107,6 @@ auf 4 MB mit Nullen auffüllen, mit `flash_image boot` schreiben, zurücklesen u
 tools/make_release.sh    # -> dist/jxd-s5100-<version>.zip
 ```
 
-Erwartet die ScummVM-Quellen (für Themes und Engine-Daten) in `~/.cache/s5100/cores/scummvm`
+Das Skript baut Launcher, Emulator, Startbilder und Display-Dienst selbst. Die Kerne müssen schon in
+`emu/cores/` liegen. Es erwartet die ScummVM-Quellen (für Themes und Engine-Daten) in `~/.cache/s5100/cores/scummvm`
 oder in `$SCUMMVM_SRC`.

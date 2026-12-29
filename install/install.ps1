@@ -55,7 +55,7 @@ Say "Gerät: $Model, Android $Android"
 Say "Chip:  $Hw"
 Say ("Root:  " + $(if ($Root -eq "none") { "nein" } else { "ja ($Root)" }))
 if ($S5100) { Say "Erkannt: JXD S5100 - alle Funktionen möglich" }
-else { Warn "Kein JXD S5100 erkannt - nur Launcher + Emulator als Apps möglich (docs/KOMPATIBILITAET.md)." }
+else { Warn "Kein JXD S5100 erkannt - nur Launcher + Emulator als Apps möglich (docs/compatibility.de.md)." }
 Write-Host ""
 
 if ($S5100 -and $Root -ne "none") {

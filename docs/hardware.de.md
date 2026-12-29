@@ -1,11 +1,13 @@
 # Hardware-Notizen JXD S5100
 
+[English](hardware.md) · Deutsch · [Zurück zur README](../README.de.md)
+
 Was beim Umbau über das Gerät herausgefunden wurde. Gemessen an einem S5100 mit Skelrom v1.2 ICS.
 
 ## Eckdaten
 
 | | |
-|---|---|
+| --- | --- |
 | SoC | Amlogic AML8726-M („Meson3“), 1× Cortex-A9 bis 1 GHz, NEON, Mali-400 |
 | RAM | 512 MB (≈ 390 MB für Linux sichtbar) |
 | Display | 800×480, Goodix-Touchscreen (kapazitiv), intern hochkant angebunden (`ro.sf.hwrotation=270`) |
@@ -40,9 +42,9 @@ Registerzugriff (nur root): Registernummer hexadezimal nach `axp20_reg` schreibe
 (`REG[5e]=88`).
 
 | Register | Bedeutung |
-|---|---|
+| --- | --- |
 | `0x00` Bit 0 | 1 = durch Ladegerät/USB eingeschaltet, 0 = per Einschaltknopf (0x39 vs. 0x38 gemessen) |
-| `0x5e`/`0x5f` | Chiptemperatur: `T = ((0x5e << 4) | (0x5f & 0xf)) × 0,1 − 144,7 °C` |
+| `0x5e`/`0x5f` | Chiptemperatur: `T = ((0x5e << 4) \| (0x5f & 0xf)) × 0,1 − 144,7 °C` |
 
 Der Akku-Treiber meldet fest 30,0 °C (Platzhalter). Das Startskript veröffentlicht Temperatur und
 Einschaltgrund für den Launcher in `/dev/s5100_pmic` und `/dev/s5100_bootsrc` (tmpfs, kein Flash-Verschleiß).
@@ -53,7 +55,7 @@ Panel-Konfiguration im Kernel: 800×480 aktiv, 928 Takte pro Zeile, **525 Zeilen
 (gemessen, eine Zeile dauert 30,93 µs). Die Spiele laufen mit 59,7–60,1 Bildern/s.
 
 | Register (CBUS) | physisch | Bedeutung |
-|---|---|---|
+| --- | --- | --- |
 | `0x1c7b` ENCT_VIDEO_MAX_LNCNT | `0xc11071ec` | Zeilen pro Bild − 1. 540 → 541 Zeilen → **59,76 Hz**. Der Kernel setzt nach dem Einschalten des Displays wieder 524. |
 | `0x1d25` | `0xc1107494` | aktuelle Scan-Position: Bits 0–15 Zeile (0…484), Bits 16–31 Bildpunkt (0…799). Springt die Zeile auf 0, beginnt ein neues Bild. |
 
